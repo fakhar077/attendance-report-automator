@@ -1,0 +1,4 @@
+employee_id,name,present,late,absent,attendance_pct,avg_hours
+E001,Ali Raza,4,2,0,100.0,7.88
+E002,Sara Khan,3,0,1,75.0,8.05
+E003,Usman Tariq,2,2,2,50.0,7.67

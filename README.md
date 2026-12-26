@@ -1,0 +1,38 @@
+# Attendance Report Automator
+
+A small Python tool that turns a raw attendance CSV export — the kind a
+GPS attendance / HRMS system produces — into a clean per-person summary:
+present, late, absent, attendance %, and average hours, plus a short
+"needs attention" list.
+
+No dependencies. Python 3.10+ standard library only.
+
+## Run it
+
+```bash
+python3 attendance_report.py sample/attendance.csv --late-after 09:15 --out-dir sample
+```
+
+This writes `summary.csv` (for Excel/Sheets) and `report.md` (ready to share).
+
+## Input format
+
+```csv
+employee_id,name,date,check_in,check_out,status
+E001,Ali Raza,2026-12-21,09:02,17:10,present
+E002,Sara Khan,2026-12-23,,,absent
+```
+
+Times are 24h `HH:MM`. An empty `check_in` or `status=absent` counts as absent.
+
+## Why
+
+Manual attendance reports eat admin time every week. This is the reporting
+layer I pair with GPS-based attendance systems: capture automatically,
+summarise automatically, flag late/absence patterns early.
+
+## Tests
+
+```bash
+python3 -m pytest tests/ -q
+```
