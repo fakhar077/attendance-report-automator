@@ -6,7 +6,9 @@ systems: export attendance to CSV, run this, get a summary CSV + Markdown
 report (present / late / absent / average hours) ready to share.
 
 Input columns: employee_id,name,date,check_in,check_out,status
-Times are HH:MM (24h). Empty check_in or status=absent counts as absent.
+Times are HH:MM or HH:MM:SS (24h). Empty check_in or status=absent counts
+as absent. A check_out earlier than check_in is treated as an overnight
+shift ending the next day.
 """
 from __future__ import annotations
 
@@ -15,7 +17,7 @@ import csv
 import sys
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 
@@ -42,7 +44,12 @@ def parse_time(value: str) -> datetime | None:
     value = (value or "").strip()
     if not value:
         return None
-    return datetime.strptime(value, "%H:%M")
+    for fmt in ("%H:%M:%S", "%H:%M"):
+        try:
+            return datetime.strptime(value, fmt)
+        except ValueError:
+            continue
+    raise ValueError(f"Unrecognised time {value!r}; expected HH:MM or HH:MM:SS")
 
 
 def summarise(rows: list[dict], late_after: str = "09:15") -> list[Person]:
@@ -64,8 +71,10 @@ def summarise(rows: list[dict], late_after: str = "09:15") -> list[Person]:
         person.present += 1
         if threshold and check_in.time() > threshold.time():
             person.late += 1
-        if check_out and check_out > check_in:
-            person.hours.append((check_out - check_in).seconds / 3600)
+        if check_out and check_out != check_in:
+            if check_out < check_in:  # overnight shift, ends next day
+                check_out += timedelta(days=1)
+            person.hours.append((check_out - check_in).total_seconds() / 3600)
     return sorted(people.values(), key=lambda p: (-p.attendance_pct, p.name))
 
 

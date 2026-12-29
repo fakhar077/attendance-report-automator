@@ -20,6 +20,18 @@ def test_late_absent_and_hours():
     assert ali.attendance_pct == 66.7
 
 
+def test_overnight_shift_and_seconds_format():
+    rows = [
+        {"employee_id": "E1", "name": "Night Owl", "check_in": "22:00:00",
+         "check_out": "06:00:00", "status": "present"},
+        {"employee_id": "E1", "name": "Night Owl", "check_in": "22:30",
+         "check_out": "06:30", "status": "present"},
+    ]
+    [owl] = summarise(rows, late_after="22:15")
+    assert (owl.present, owl.late, owl.absent) == (2, 1, 0)
+    assert owl.avg_hours == 8.0
+
+
 def test_sorted_by_attendance():
     rows = [
         {"employee_id": "E2", "name": "B", "check_in": "",
