@@ -6,16 +6,18 @@ systems: export attendance to CSV, run this, get a summary CSV + Markdown
 report (present / late / absent / average hours) ready to share.
 
 Input columns: employee_id,name,date,check_in,check_out,status
-Times are HH:MM or HH:MM:SS (24h). Empty check_in or status=absent counts
-as absent. A check_out earlier than check_in is treated as an overnight
+Header names are matched loosely, so Excel exports with a UTF-8 BOM or
+human-readable headers ("Employee ID", "Check In") work too. Times are
+HH:MM or HH:MM:SS (24h). Empty check_in or status=absent counts as
+absent. A check_out earlier than check_in is treated as an overnight
 shift ending the next day.
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import re
 import sys
-from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -52,10 +54,35 @@ def parse_time(value: str) -> datetime | None:
     raise ValueError(f"Unrecognised time {value!r}; expected HH:MM or HH:MM:SS")
 
 
+_HEADER_ALIASES = {
+    "employeeid": "employee_id",
+    "emp_id": "employee_id",
+    "checkin": "check_in",
+    "checkout": "check_out",
+}
+
+
+def normalise_header(header: str) -> str:
+    """Map an export header to its canonical column name.
+
+    Excel and HRMS exports vary: a UTF-8 BOM on the first column, spaces
+    or hyphens instead of underscores, and mixed case are all common.
+    Without this, ``employee_id`` is never found and every row is
+    silently skipped.
+    """
+    key = re.sub(r"[\s\-]+", "_", (header or "").strip().lstrip("\ufeff").lower())
+    return _HEADER_ALIASES.get(key.replace("_", ""), key)
+
+
+def normalise_row(row: dict) -> dict:
+    return {normalise_header(k): v for k, v in row.items() if k is not None}
+
+
 def summarise(rows: list[dict], late_after: str = "09:15") -> list[Person]:
     threshold = parse_time(late_after)
     people: dict[str, Person] = {}
-    for row in rows:
+    for raw_row in rows:
+        row = normalise_row(raw_row)
         emp_id = (row.get("employee_id") or "").strip()
         if not emp_id:
             continue
@@ -126,13 +153,27 @@ def main(argv: list[str] | None = None) -> int:
                         help="Where to write summary.csv and report.md")
     args = parser.parse_args(argv)
 
-    with open(args.input, newline="", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
+    with open(args.input, newline="", encoding="utf-8-sig") as fh:
+        reader = csv.DictReader(fh)
+        headers = [normalise_header(h) for h in (reader.fieldnames or [])]
+        rows = list(reader)
+    if "employee_id" not in headers:
+        found = ", ".join(h for h in (reader.fieldnames or []) if h) or "none"
+        print(
+            f"No employee_id column found (headers seen: {found}). "
+            "Expected columns: employee_id,name,date,check_in,check_out,status",
+            file=sys.stderr,
+        )
+        return 1
     if not rows:
         print("No rows found in input.", file=sys.stderr)
         return 1
 
     people = summarise(rows, args.late_after)
+    if not people:
+        print("No rows had an employee_id; nothing to summarise.",
+              file=sys.stderr)
+        return 1
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     write_csv(people, out / "summary.csv")
