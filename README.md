@@ -23,7 +23,10 @@ E001,Ali Raza,2026-12-21,09:02,17:10,present
 E002,Sara Khan,2026-12-23,,,absent
 ```
 
-Times are 24h `HH:MM` or `HH:MM:SS`. An empty `check_in` or
+Header names are matched loosely, so Excel exports with a UTF-8 BOM or
+human-readable headers (`Employee ID`, `Check In`) work too; a file with
+no `employee_id` column fails with a clear error instead of an empty
+report. Times are 24h `HH:MM` or `HH:MM:SS`. An empty `check_in` or
 `status=absent` counts as absent. Overnight shifts are supported: a
 `check_out` earlier than `check_in` (e.g. `22:00` → `06:00`) is treated
 as ending the next day.
